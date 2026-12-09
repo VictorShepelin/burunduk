@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Лисы и куры</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --cream:#f6e7c1; --paper:#fbeed3; --brown:#3a2a1e; --rust:#c1440e;
+    --orange:#e8762b; --sage:#5c7a2e; --sky:#8ecae6;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#120b08;overflow:hidden;
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--brown)}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas#game{image-rendering:pixelated;image-rendering:crisp-edges;background:#120b08;
+    max-width:100vw;max-height:100vh;touch-action:none}
+  .layer{position:fixed;inset:0;pointer-events:none}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;top:0;left:0;right:0;display:none;justify-content:space-between;
+    align-items:flex-start;padding:10px 14px;pointer-events:none;z-index:5;
+    text-shadow:0 2px 0 rgba(0,0,0,.35)}
+  #hud .card{background:rgba(30,17,10,.72);border:2px solid #6b4226;border-radius:12px;
+    padding:6px 12px;color:var(--cream);font-weight:700;display:flex;gap:14px;align-items:center;
+    pointer-events:auto}
+  #hud .big{font-size:20px}
+  #hud .dim{opacity:.85;font-size:13px}
+  .cdWrap{display:flex;gap:8px;align-items:center}
+  .cd{width:44px;height:44px;border-radius:50%;position:relative;background:rgba(30,17,10,.72);
+    border:2px solid #6b4226;color:var(--cream);display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;pointer-events:auto;user-select:none}
+  .cd .fill{position:absolute;inset:2px;border-radius:50%;
+    background:conic-gradient(var(--orange) calc(var(--p)*1turn), rgba(255,255,255,.08) 0)}
+  .cd span{position:relative;z-index:1}
+  .cd.ready .fill{background:rgba(232,118,43,.35)}
+  #btnPause{cursor:pointer}
+  /* ---------- screens ---------- */
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(18,11,8,.66);z-index:10}
+  .screen.show{display:flex}
+  .panel{background:var(--paper);border:4px solid #6b4226;border-radius:18px;
+    box-shadow:0 10px 0 rgba(0,0,0,.45);padding:28px 34px;text-align:center;max-width:560px;
+    max-height:92vh;overflow:auto}
+  .panel h1{font-size:40px;color:var(--rust);letter-spacing:1px;margin-bottom:4px}
+  .panel h2{font-size:26px;color:var(--rust);margin-bottom:10px}
+  .panel .sub{color:#7c4f27;margin-bottom:18px;font-size:15px}
+  .foxLogo{width:198px;height:144px;image-rendering:pixelated;margin:0 auto 6px;display:block}
+  .btn{display:inline-block;background:var(--orange);color:#fff;border:none;border-radius:12px;
+    padding:12px 26px;font-size:18px;font-weight:700;cursor:pointer;margin:6px;
+    box-shadow:0 4px 0 #8a3a10;font-family:inherit}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a3a10}
+  .btn.alt{background:#7c4f27;box-shadow:0 4px 0 #4a2d15}
+  .stars{font-size:44px;letter-spacing:6px;margin:6px 0 2px;color:#c9a227}
+  .stars .off{color:#d8c9a8}
+  .scoreLine{font-size:16px;margin:4px 0}
+  .hint{font-size:13px;color:#7c4f27;margin-top:14px;line-height:1.5}
+  kbd{background:#fff;border:1px solid #b98a5e;border-bottom-width:3px;border-radius:6px;
+    padding:1px 7px;font-family:inherit;font-size:12px}
+  /* ---------- touch ---------- */
+  #touchUI{position:fixed;inset:0;display:none;z-index:6;pointer-events:none}
+  #joyBase{position:absolute;left:26px;bottom:26px;width:132px;height:132px;border-radius:50%;
+    background:rgba(30,17,10,.35);border:3px solid rgba(246,231,193,.5);pointer-events:auto}
+  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+    background:rgba(246,231,193,.75);transform:translate(-50%,-50%)}
+  .tbtn{position:absolute;right:26px;width:86px;height:86px;border-radius:50%;
+    background:rgba(232,118,43,.8);border:3px solid #fff3d0;color:#fff;font-weight:700;
+    font-size:14px;display:flex;align-items:center;justify-content:center;pointer-events:auto;
+    user-select:none}
+  #tDash{bottom:118px} #tCall{bottom:26px;right:130px;background:rgba(124,79,39,.85)}
+  #combo{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:5;display:none;
+    color:#ffd24a;font-size:30px;font-weight:900;text-shadow:0 3px 0 #7c2d0d;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1664" height="960"></canvas></div>
+
+<div id="hud">
+  <div class="card"><span id="hudLevel" class="dim">Солнечный двор</span>
+    <span id="hudTime" class="big">0:00</span>
+    <span id="hudChick" class="dim">🐔 0/3</span>
+    <span id="hudFeath" class="dim">✦ 0/3</span>
+    <span id="hudScore" class="dim">0</span></div>
+  <div class="cdWrap">
+    <div class="cd" id="cdDash"><div class="fill"></div><span>рывок</span></div>
+    <div class="cd" id="cdCall"><div class="fill"></div><span>зов</span></div>
+    <div class="cd" id="btnPause"><span>❚❚</span></div>
+    <div class="cd" id="btnSound"><span>♪</span></div>
+  </div>
+</div>
+<div id="combo"></div>
+
+<div id="touchUI">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div class="tbtn" id="tDash">РЫВОК</div>
+  <div class="tbtn" id="tCall">ЗОВ</div>
+</div>
+
+<div class="screen" id="scrMenu"><div class="panel">
+  <canvas class="foxLogo" id="logoCv" width="220" height="160"></canvas>
+  <h1>Лисы и куры</h1>
+  <div class="sub">уютная погоня в фермерском дворике · район 1 «Солнечный двор»</div>
+  <button class="btn" id="btnPlay">Играть</button>
+  <div class="hint">
+    Стрелки / <kbd>WASD</kbd> — бег · <kbd>Shift</kbd> — рывок · <kbd>Space</kbd> — кудах-зов.<br>
+    Поймай всех кур до конца времени! Золотые перья в тупиках дадут третью звезду.
+  </div>
+</div></div>
+
+<div class="screen" id="scrWin"><div class="panel">
+  <canvas class="foxLogo" id="winFox" width="220" height="160"></canvas>
+  <h2>Куры в загоне!</h2>
+  <div class="stars" id="winStars"></div>
+  <div class="scoreLine" id="winScore"></div>
+  <div class="scoreLine" id="winTime"></div>
+  <button class="btn" id="btnAgain">Ещё раз</button>
+  <button class="btn alt" id="btnMenu1">В меню</button>
+</div></div>
+
+<div class="screen" id="scrFail"><div class="panel">
+  <h2>Куры разбежались!</h2>
+  <div class="sub">Попробуем ещё?</div>
+  <button class="btn" id="btnRetry">Попробовать ещё</button>
+  <button class="btn alt" id="btnMenu2">В меню</button>
+</div></div>
+
+<div class="screen" id="scrPause"><div class="panel">
+  <canvas class="foxLogo" id="pauseFox" width="220" height="160"></canvas>
+  <h2>Пауза</h2>
+  <button class="btn" id="btnResume">Продолжить</button>
+  <button class="btn alt" id="btnRestart">Заново</button>
+  <button class="btn alt" id="btnMenu3">В меню</button>
+</div></div>
+
+<script>
+/* Пиксель-спрайты «Лисы и куры». Матрицы -> canvas, nearest-neighbor. */
+"use strict";
+
+const PAL = {
+  '.': null,
+  O: '#e8762b', // жжёно-оранжевая шерсть
+  R: '#c1440e', // ржавый дизеринг
+  C: '#f8ebd3', // кремовый
+  S: '#e3d0ae', // кремовая тень
+  K: '#3a2a1e', // шоколад
+  N: '#201410', // чёрный
+  W: '#fff6e0', // белый блик
+  B: '#f2a03d', // клюв
+  E: '#d64545', // гребень
+  L: '#6b4226', // ноги
+  Y: '#f2c14e', // цыплёнок
+  G: '#ffd24a', // золотое перо
+  D: '#c99a1e', // стебель пера
+};
+
+function padRows(rows) {
+  const w = Math.max(...rows.map(r => r.length));
+  return rows.map(r => r.padEnd(w, '.'));
+}
+
+function makeSprite(rows, scale = 1) {
+  rows = padRows(rows);
+  const h = rows.length, w = rows[0].length;
+  const cv = document.createElement('canvas');
+  cv.width = w * scale; cv.height = h * scale;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const col = PAL[rows[y][x]];
+    if (col) { ctx.fillStyle = col; ctx.fillRect(x * scale, y * scale, scale, scale); }
+  }
+  return cv;
+}
+
+function mirrorRows(rows) { return rows.map(r => r.split('').reverse().join('')); }
+
+/* ---------------- Лиса ---------------- */
+/* вид сбоку, морда вправо. Тело грушевидное, хвост слева с кремовым кончиком. */
+const FOX_BODY = [
+  ".............K...K....",
+  "............KKK.KKK...",
+  "............KOK.KOK...",
+  "..........OOOOOOOOOO..",
+  ".........OOOOOOOONOOO.",
+  ".........OOOOOOOCCCNN.",
+  "........OOOOOOOOCCCCC.",
+  "........OOOOOOOCCNCCC.",
+  ".......OOOOOOOOOCCC...",
+  ".RRRRROOOOOOOOOCC.....",
+  "CCRRRROOOOOOOOOOCC....",
+  "CCRRROOOOOOOOOOCC.....",
+  ".CCRRROOOOOOOOOCC.....",
+  "..CCRRROOOOOOOOCC.....",
+];
+const FOX_LEGS = {
+  a: ["...CCRRR.KK..KK.....", "......CCRR.........."],
+  b: ["....CCRRR..KK.KK....", "......CCRR.........."],
+  c: ["...CCRRRKK.KK.......","......CCRR.........."],
+};
+const FOX_SIT = [
+  ".............K...K....",
+  "............KKK.KKK...",
+  "............KOK.KOK...",
+  "..........OOOOOOOOOO..",
+  ".........OOOOOOOONOOO.",
+  ".........OOOOOOOCCCNN.",
+  "........OOOOOOOOCCCCC.",
+  "........OOOOOOOCCNCCC.",
+  ".......OOOOOOOOOCCC...",
+  "......OOOOOOOOOOCCC...",
+  ".RRRRROOOOOOOOOOCC....",
+  "CCRRRROOOOOOOOOOCC....",
+  "CCRRRROOOOOOOOOOCC....",
+  ".CCRRRRKKKKKKKKCC.....",
+  "..CCRRRRRRRRRRRC......",
+];
+const FOX_CATCH = [ // прыжок-объятие, пасть открыта
+  "..............K..K...",
+  ".............KKKKKK..",
+  ".............KOKKOK..",
+  "...........OOOOOOOOO.",
+  "..........OOOOOOONOO.",
+  "..........OOOOOOCCNN.",
+  ".........OOOOOOOCCCC.",
+  ".........OOOOOOCCNNC.",
+  "........OOOOOOOOOCC..",
+  ".RRRRROOOOOOOOOOCC...",
+  "CCRRRROOOOOOOOOOCC...",
+  "CCRRROOOOOOOOOOCC....",
+  ".CCRRROOOOOOOOOCC....",
+  "..CCRRRKKKKKKKK......",
+  "...CCRRR......KK.....",
+];
+/* вид спереди (движение вниз) */
+const FOX_FRONT = [
+  "............K...K.....",
+  "...........KKK.KKK....",
+  "...........KOK.KOK....",
+  "..........OOOOOOOOO...",
+  ".........OOOOOOOOOOO..",
+  ".........OONOOOONOO...",
+  ".........OOOCNNCOOO...",
+  ".........OOOCCCCOOO...",
+  "........OOOOCCCCCOOO..",
+  "........OOOCCCCCCOOO..",
+  "........OOOCCCCCCOOO..",
+  "........ROOCCCCCCOOR..",
+  "........RROOCCCOORR...",
+  ".........KK......KK...",
+  ".........KK......KK...",
+];
+/* вид сзади (движение вверх): хвост prominent */
+const FOX_BACK = [
+  ".............K...K....",
+  "............KKK.KKK...",
+  "............KOK.KOK...",
+  "...........OOOOOOOOO..",
+  "..........OOOOOOOOOOO.",
+  "..........OOOOOOOOOOO.",
+  "..........OOOOOOOOOOO.",
+  ".........OOOOCCCCOOOO.",
+  ".........OOOCCCCCCOOO.",
+  ".........OOOCCCCCCOOO.",
+  ".........OOOCCCCCCOOO.",
+  "........ROOOCCCCOOOR..",
+  "........RROOCCCOORR...",
+  ".........KK......KK...",
+  ".........KK......KK...",
+];
+
+function buildFox() {
+  const S = 3;
+  const out = { run: [], runL: [] };
+  const legKeys = ['a', 'b', 'c'];
+  for (let i = 0; i < 3; i++) {
+    const rows = FOX_BODY.concat(FOX_LEGS[legKeys[i]]);
+    out.run.push(makeSprite(rows, S));
+    out.runL.push(makeSprite(mirrorRows(rows), S));
+  }
+  out.idle = makeSprite(FOX_BODY.concat(FOX_LEGS.a), S);
+  out.idleL = makeSprite(mirrorRows(FOX_BODY.concat(FOX_LEGS.a)), S);
+  out.sit = makeSprite(FOX_SIT, S);
+  out.catchR = makeSprite(FOX_CATCH, S);
+  out.catchL = makeSprite(mirrorRows(FOX_CATCH), S);
+  out.front = makeSprite(FOX_FRONT, S);
+  out.back = makeSprite(FOX_BACK, S);
+  return out;
+}
+
+/* ---------------- Куры ---------------- */
+const CHK_STAND = [
+  ".....EE......",
+  "....CCCC.....",
+  "...CCCCNCC...",
+  "...CCCCCBB...",
+  "..CCSSCCCC...",
+  ".SSCCCCCCC...",
+  ".CCCCCCCCC...",
+  ".CCCCCCCCC...",
+  "..CCCCCCC....",
+  "....L...L....",
+  "...LL..LL....",
+];
+const CHK_PECK = [ // клюёт землю
+  "............",
+  "............",
+  ".....EE.....",
+  "....CCCC....",
+  "...CCCCNCC..",
+  "..CCSSCCCBB.",
+  ".SSCCCCCCC..",
+  ".CCCCCCCCC..",
+  ".CCCCCCCCC..",
+  "..CCCCCCC...",
+  "....L...L...",
+  "...LL..LL...",
+];
+const CHK_PANIC = [ // крылья хлопает, корпус вытянут
+  "..E.......",
+  ".CCCC..E.",
+  ".CCCCCCCC",
+  "NCCCCCCCCB",
+  ".SSCCCCCCC",
+  ".CCCCCCCCC",
+  ".CCCCCCCCC",
+  "..CCCCCCC.",
+  ".L..L..L..",
+  "LL..LL..LL",
+];
+const CHK_FREEZE = [
+  ".....EE......",
+  "....CCCC.....",
+  "...CCWNCC....",
+  "...CCCCCBB...",
+  "..CCSSCCCC...",
+  ".SSCCCCCCC...",
+  ".CCCCCCCCC...",
+  ".CCCCCCCCC...",
+  "..CCCCCCC....",
+  "....L...L....",
+  "...LL..LL....",
+];
+const CHK_CAUGHT = [ // кряхт вверх ногами, крылья вниз
+  "...LL..LL....",
+  "..LL....LL...",
+  "..CCCCCCC....",
+  ".CCCCCCCCC...",
+  ".CCCCCCCCC...",
+  ".CCCCCCCCC...",
+  ".SSCCCCCCC...",
+  "...CCCCCBB...",
+  "...CCWNCC....",
+  "....CCCC.....",
+  ".....EE......",
+];
+const CHICK = [
+  "..YY....",
+  ".YYYY...",
+  ".YYNYYB.",
+  ".YYYYY..",
+  "..YYY...",
+  "...Y.Y..",
+  "..L...L.",
+];
+
+function buildChicken() {
+  const S = 3;
+  return {
+    peck: [makeSprite(CHK_STAND, S), makeSprite(CHK_PECK, S)],
+    panic: [makeSprite(CHK_PANIC, S), makeSprite(mirrorRows(CHK_PANIC), S)],
+    panicR: makeSprite(CHK_PANIC, S),
+    panicL: makeSprite(mirrorRows(CHK_PANIC), S),
+    freeze: makeSprite(CHK_FREEZE, S),
+    caught: makeSprite(CHK_CAUGHT, S),
+    hide: makeSprite([
+      "............",
+      "............",
+      ".....E......",
+      "....NCC.....",
+    ], S),
+  };
+}
+function buildChick() { return makeSprite(CHICK, 2); }
+
+const FEATHER = [
+  "....GG..",
+  "...GGGG.",
+  "..GGGWG.",
+  "..GGGGG.",
+  ".GGGGG..",
+  ".GGGD...",
+  ".GGD....",
+  ".GD.....",
+  ".D......",
+  ".D......",
+];
+const NOTE = [
+  "..WW",
+  "..W.",
+  "..W.",
+  "..W.",
+  "WWW.",
+  "WWW.",
+];
+
+const SPR = {
+  fox: buildFox(),
+  chk: buildChicken(),
+  chick: buildChick(),
+  feather: makeSprite(FEATHER, 3),
+  note: makeSprite(NOTE, 3),
+};
+</script>
+<script>
+/* Карты уровней. Легенда:
+   F изгородь-забор  # изгородь  H тюк сена  ~ пруд  g грядка (замедляет)
+   C стена курятника  c трап курятника  n загон (пойманные куры)  t пол теплицы (стекло)
+   p тыква  b бочка  w тачка  x ящик  s пугало  . дорожка
+   o старт лисы  f золотое перо  1 обычная курица  2 шустрая  3 умная  4 наседка
+*/
+"use strict";
+
+const LEVELS = [
+  {
+    id: 1,
+    name: "Солнечный двор",
+    area: 1,
+    timeLimit: 150,   // секунд до провала
+    targetTime: 90,   // секунд для второй звезды
+    rows: [
+      "FFFFFFFFFFFFFFFFFFFFFFFFFF",
+      "F.ggggg...........CCCCCC.F",
+      "F.ggggg..#..tt....CCCCCC.F",
+      "F.ggggg.....tt....CCCCCC.F",
+      "Ff......HH..........c....F",
+      "F..........##.#.#.....nnnF",
+      "F.~~~~................nnnF",
+      "F.~~~~....1...........nnnF",
+      "F.~~~~.......###.........F",
+      "F.~~~~.......###.....f...F",
+      "F...............HH.......F",
+      "F.....####........1......F",
+      "F.ggg........1..........fF",
+      "F..o......pp.............F",
+      "FFFFFFFFFFFFFFFFFFFFFFFFFF",
+    ],
+  },
+];
+
+/* валидатор: длина строк + достижимость всего ключевому из старта лисы */
+function validateLevel(L) {
+  const W = 26, H = 15;
+  const rows = L.rows.map(r => (r.length === W ? r : r.padEnd(W, '.')));
+  const walk = new Set(['.', 'o', '1', '2', '3', '4', 'f', 'g', 't', 'd', 'c', 'n']);
+  let fox = null;
+  const targets = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = rows[y][x];
+    if (ch === 'o') fox = [x, y];
+    if ('1234f'.includes(ch)) targets.push([x, y, ch]);
+  }
+  const problems = [];
+  if (!fox) problems.push('нет старта лисы');
+  const seen = new Set();
+  if (fox) {
+    const q = [fox];
+    seen.add(fox.join(','));
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const key = nx + ',' + ny;
+        if (seen.has(key) || !walk.has(rows[ny][nx])) continue;
+        seen.add(key); q.push([nx, ny]);
+      }
+    }
+  }
+  for (const [x, y, ch] of targets) if (!seen.has(x + ',' + y)) problems.push(`недостижимо ${ch} (${x},${y})`);
+  // трап курятника должен быть достижим
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (rows[y][x] === 'c' && !seen.has(x + ',' + y)) problems.push(`недостижим трап (${x},${y})`);
+  return problems;
+}
+</script>
+<script>
+/* «Лисы и куры» — движок. Уровень 1: «Солнечный двор». */
+"use strict";
+
+const TILE = 64, GW = 26, GH = 15, W = GW * TILE, H = GH * TILE;
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+/* ---------- сохранёнки ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('fc_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('fc_' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let muted = store.get('muted', false);
+
+/* ---------- звук ---------- */
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return AC; }
+function tone(f0, f1, dur, type = 'square', vol = 0.15, when = 0) {
+  const ac = audio(); if (!ac || muted) return;
+  const t = ac.currentTime + when;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur = 0.15, vol = 0.12) {
+  const ac = audio(); if (!ac || muted) return;
+  const n = ac.sampleRate * dur, buf = ac.createBuffer(1, n, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(); s.buffer = buf;
+  const g = ac.createGain(); g.gain.value = vol;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+const sfx = {
+  catch() { tone(300, 950, 0.12, 'square', 0.16); tone(600, 1300, 0.1, 'triangle', 0.1, 0.05); },
+  call() { tone(520, 430, 0.09, 'square', 0.14); tone(430, 340, 0.09, 'square', 0.14, 0.11); },
+  dash() { noise(0.18, 0.14); tone(200, 420, 0.15, 'sawtooth', 0.05); },
+  feather() { tone(1200, 1900, 0.18, 'sine', 0.14); tone(1600, 2400, 0.14, 'sine', 0.08, 0.06); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'square', 0.12, i * 0.13)); },
+  fail() { [380, 300, 220].forEach((f, i) => tone(f, f * 0.9, 0.18, 'triangle', 0.12, i * 0.16)); },
+};
+
+/* ---------- ввод ---------- */
+const keys = {};
+const inputDir = { x: 0, y: 0 }; // от клавиатуры или джойстика
+let wantDash = false, wantCall = false;
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEYMAP = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+};
+let keyStack = [];
+addEventListener('keydown', e => {
+  const d = KEYMAP[e.code];
+  if (d) { e.preventDefault(); if (!keyStack.includes(d)) keyStack.push(d); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); wantDash = true; }
+  if (e.code === 'Space') { e.preventDefault(); wantCall = true; }
+});
+addEventListener('keyup', e => {
+  const d = KEYMAP[e.code];
+  if (d) keyStack = keyStack.filter(k => k !== d);
+});
+
+/* тач-управление */
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const joy = { active: false, id: null, dx: 0, dy: 0 };
+if (isTouch) {
+  document.getElementById('touchUI').style.display = 'block';
+  const base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob');
+  base.addEventListener('pointerdown', e => { joy.active = true; joy.id = e.pointerId; base.setPointerCapture(e.pointerId); move(e); });
+  base.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) move(e); });
+  const end = e => { if (e.pointerId === joy.id) { joy.active = false; joy.dx = joy.dy = 0; knob.style.transform = 'translate(-50%,-50%)'; } };
+  base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+  function move(e) {
+    const r = base.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy), max = r.width / 2 - 10;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joy.dx = dx; joy.dy = dy;
+  }
+  document.getElementById('tDash').addEventListener('pointerdown', e => { e.preventDefault(); wantDash = true; });
+  document.getElementById('tCall').addEventListener('pointerdown', e => { e.preventDefault(); wantCall = true; });
+}
+
+function readKeyboardDir() {
+  if (!keyStack.length) return null;
+  return DIRS[keyStack[keyStack.length - 1]];
+}
+
+/* ---------- тайлы ---------- */
+const SOLID = new Set(['F', '#', 'H', '~', 'C', 'p', 'b', 'w', 'x', 's']);
+const SLOW = new Set(['g']);
+const GLASS = new Set(['t']);
+function tileAt(grid, px, py) {
+  const x = Math.floor(px / TILE), y = Math.floor(py / TILE);
+  if (x < 0 || y < 0 || x >= GW || y >= GH) return 'F';
+  return grid[y][x];
+}
+function solidAt(grid, px, py) { return SOLID.has(tileAt(grid, px, py)); }
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- статичный слой ---------- */
+let staticCv = null;
+function buildStatic(grid) {
+  staticCv = document.createElement('canvas');
+  staticCv.width = W; staticCv.height = H;
+  const c = staticCv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    drawTile(c, grid, x, y);
+  }
+}
+function drawTile(c, grid, x, y) {
+  const t = grid[y][x], px = x * TILE, py = y * TILE;
+  const rnd = mulberry32(x * 73856093 ^ y * 19349663);
+  // земля-основа под проходимыми
+  if (!SOLID.has(t) || t === 'n') {
+    c.fillStyle = '#d9a45f'; c.fillRect(px, py, TILE, TILE);
+    c.fillStyle = '#e7bc7e';
+    for (let i = 0; i < 5; i++) c.fillRect(px + (rnd() * 60 | 0), py + (rnd() * 60 | 0), 4, 4);
+    c.fillStyle = '#c98f4e';
+    for (let i = 0; i < 4; i++) c.fillRect(px + (rnd() * 60 | 0), py + (rnd() * 60 | 0), 3, 3);
+  }
+  switch (t) {
+    case 'F': { // забор
+      c.fillStyle = '#120b08'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#a9713d'; c.fillRect(px, py + 6, TILE, TILE - 6);
+      c.fillStyle = '#7c4f27';
+      for (let i = 0; i < 4; i++) c.fillRect(px + i * 16, py + 6, 2, TILE - 6);
+      c.fillStyle = '#c08a50'; c.fillRect(px, py + 14, TILE, 6); c.fillRect(px, py + 38, TILE, 6);
+      c.fillStyle = '#8a5a33'; c.fillRect(px, py, TILE, 6);
+      break;
+    }
+    case '#': { // изгородь
+      c.fillStyle = '#2f4a1e'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#3f5d22'; c.fillRect(px, py, TILE, TILE - 8);
+      c.fillStyle = '#5c7a2e';
+      for (let i = 0; i < 10; i++) c.fillRect(px + (rnd() * 56 | 0), py + (rnd() * 48 | 0), 8, 6);
+      c.fillStyle = '#86a83e';
+      for (let i = 0; i < 6; i++) c.fillRect(px + (rnd() * 54 | 0), py + (rnd() * 20 | 0), 6, 4);
+      break;
+    }
+    case 'H': { // тюк сена
+      c.fillStyle = '#d9a45f'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#e9c46a'; c.fillRect(px + 2, py + 4, TILE - 4, TILE - 8);
+      c.fillStyle = '#b98a2f';
+      for (let i = 0; i < 3; i++) c.fillRect(px + 2, py + 12 + i * 14, TILE - 4, 3);
+      c.fillStyle = '#f6dc8e';
+      for (let i = 0; i < 5; i++) c.fillRect(px + (rnd() * 56 | 0), py + (rnd() * 50 | 0), 5, 3);
+      break;
+    }
+    case '~': { // пруд
+      c.fillStyle = '#4a92a8'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#6fb7c9'; c.fillRect(px, py, TILE, TILE - 6);
+      c.fillStyle = '#8cc9dc';
+      for (let i = 0; i < 3; i++) c.fillRect(px + 6 + (rnd() * 36 | 0), py + 8 + (rnd() * 44 | 0), 14, 3);
+      if (rnd() < 0.35) { // кувшинка
+        c.fillStyle = '#6e9e3f'; c.fillRect(px + 14, py + 20, 22, 16);
+        c.fillStyle = '#4a92a8'; c.fillRect(px + 24, py + 20, 4, 8);
+      }
+      break;
+    }
+    case 'g': { // грядка
+      c.fillStyle = '#8a5a33'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#6e4526';
+      for (let i = 0; i < 3; i++) c.fillRect(px, py + 10 + i * 20, TILE, 4);
+      for (let i = 0; i < 6; i++) {
+        const cx = px + 6 + (i % 3) * 20, cy = py + 4 + (i / 3 | 0) * 24;
+        if (rnd() < 0.5) { c.fillStyle = '#4e7a28'; c.fillRect(cx, cy, 6, 10); c.fillRect(cx - 3, cy + 3, 4, 4); }
+        else { c.fillStyle = '#e87b2a'; c.fillRect(cx, cy + 4, 6, 8); c.fillStyle = '#4e7a28'; c.fillRect(cx + 1, cy, 4, 4); }
+      }
+      break;
+    }
+    case 'C': { // стена курятника
+      c.fillStyle = '#9c6b3f'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#6e4526';
+      for (let i = 0; i < 4; i++) c.fillRect(px, py + i * 16, TILE, 3);
+      c.fillStyle = '#b98350'; c.fillRect(px, py, TILE, 4);
+      if (rnd() < 0.3) { c.fillStyle = '#5a3a20'; c.fillRect(px + 20, py + 24, 20, 24); }
+      break;
+    }
+    case 'c': { // трап курятника
+      c.fillStyle = '#d9a45f'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#2a1a10'; c.fillRect(px + 10, py + 4, 44, 44);
+      c.fillStyle = '#e9c46a'; c.fillRect(px + 14, py + 40, 36, 8);
+      c.fillStyle = '#b98350'; c.fillRect(px + 10, py + 48, 44, 6);
+      break;
+    }
+    case 'n': { // загон
+      c.fillStyle = '#d9b36a'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#c9a257';
+      for (let i = 0; i < 6; i++) c.fillRect(px + (rnd() * 56 | 0), py + (rnd() * 56 | 0), 6, 3);
+      break;
+    }
+    case 't': { // пол теплицы
+      c.fillStyle = '#bcd8de'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#a8c8cf'; c.fillRect(px, py, TILE, 3); c.fillRect(px, py, 3, TILE);
+      break;
+    }
+    case 'p': { // тыква
+      c.fillStyle = '#d9a45f'; c.fillRect(px, py, TILE, TILE);
+      c.fillStyle = '#e7bc7e';
+      for (let i = 0; i < 5; i++) c.fillRect(px + (rnd() * 60 | 0), py + (rnd() * 60 | 0), 4, 4);
+      c.fillStyle = '#e87b2a'; c.fillRect(px + 12, py + 22, 40, 32);
+      c.fillStyle = '#b5541b'; c.fillRect(px + 24, py + 22, 4, 32); c.fillRect(px + 36, py + 22, 4, 32);
+      c.fillStyle = '#6b4226'; c.fillRect(px + 28, py + 14, 8, 10);
+      break;
+    }
+    default: break; // дорожка уже нарисована
+  }
+}
+
+/* ---------- сущности ---------- */
+let grid = [], fox = null, chickens = [], feathers = [], particles = [];
+let penTiles = [], penCount = 0, penSlots = [];
+
+function makeEnt(x, y) {
+  return {
+    x: (x + 0.5) * TILE, y: (y + 0.5) * TILE,
+    hw: 20, hh: 15, dir: 'down', moving: false,
+  };
+}
+
+function moveEnt(e, dx, dy, dt, speed) {
+  // движение по осям; moving=true только если реально сдвинулись
+  e.moving = false;
+  if (dx) {
+    const nx = e.x + dx * speed * dt;
+    if (!collides(grid, nx, e.y, e)) { e.x = nx; e.moving = true; }
+  }
+  if (dy) {
+    const ny = e.y + dy * speed * dt;
+    if (!collides(grid, e.x, ny, e)) { e.y = ny; e.moving = true; }
+  }
+}
+function collides(g, px, py, e) {
+  const x0 = px - e.hw + 6, x1 = px + e.hw - 6, y0 = py - e.hh + 6, y1 = py + e.hh - 6;
+  return solidAt(g, x0, y0) || solidAt(g, x1, y0) || solidAt(g, x0, y1) || solidAt(g, x1, y1);
+}
+function laneAssist(e, wantX, wantY) {
+  // подстройка к линии коридора при повороте
+  if (wantX && !wantY) {
+    const cy = (Math.round((e.y - TILE / 2) / TILE) + 0.5) * TILE;
+    if (Math.abs(e.y - cy) > 1) e.y += Math.max(-140 * 0.016, Math.min(140 * 0.016, cy - e.y));
+  }
+  if (wantY && !wantX) {
+    const cx = (Math.round((e.x - TILE / 2) / TILE) + 0.5) * TILE;
+    if (Math.abs(e.x - cx) > 1) e.x += Math.max(-140 * 0.016, Math.min(140 * 0.016, cx - e.x));
+  }
+}
+
+/* ---------- уровень ---------- */
+function startLevel(idx) {
+  const L = LEVELS[idx];
+  const problems = validateLevel(L);
+  if (problems.length) console.error('Уровень ' + L.id + ':', problems.join('; '));
+  grid = L.rows.map(r => r.padEnd(GW, '.').slice(0, GW).split(''));
+  fox = makeEnt(0, 0); fox.dashT = 0; fox.dashCd = 0; fox.callCd = 0;
+  chickens = []; feathers = []; particles = []; penCount = 0; penSlots = []; penTiles = [];
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const ch = grid[y][x];
+    if (ch === 'o') { fox = Object.assign(fox, makeEnt(x, y)); grid[y][x] = '.'; }
+    else if (ch >= '1' && ch <= '4') {
+      const c = makeEnt(x, y);
+      c.hw = 15; c.hh = 12;
+      c.type = +ch; c.state = 'calm'; c.stateT = 1 + Math.random();
+      c.dir = ['left', 'right', 'up', 'down'][Math.random() * 4 | 0];
+      c.hidden = false; c.hideT = 0; c.freezeT = 0; c.peckT = 0;
+      c.caught = false; c.anim = 0; c.flyFrom = null; c.flyTo = null;
+      chickens.push(c); grid[y][x] = '.';
+    } else if (ch === 'f') { feathers.push({ x, y, got: false, t: Math.random() * 6 }); grid[y][x] = '.'; }
+    else if (ch === 'n') { penTiles.push([x, y]); }
+  }
+  penTiles.forEach(([x, y], i) => penSlots.push({ x: (x + 0.5) * TILE + (i % 3 - 1) * 14, y: (y + 0.5) * TILE }));
+  buildStatic(L.rows.map(r => r.padEnd(GW, '.').slice(0, GW)));
+  resetRun();
+  run.time = L.timeLimit;
+  run.totalChick = chickens.length;
+  run.totalFeath = feathers.length;
+  document.getElementById('hudLevel').textContent = L.name;
+}
+
+/* ---------- состояние ---------- */
+let state = 'menu';
+let run = { time: 0, score: 0, comboIdx: 0, lastCatch: -99, totalChick: 0, totalFeath: 0, gotFeath: 0, elapsed: 0 };
+
+function resetRun() { run = { time: 0, score: 0, comboIdx: 0, lastCatch: -99, totalChick: 0, totalFeath: 0, gotFeath: 0, elapsed: 0 }; }
+
+/* ---------- способности ---------- */
+function tryDash() {
+  if (fox.dashCd <= 0) { fox.dashCd = 5; fox.dashT = 0.5; sfx.dash(); }
+}
+function tryCall() {
+  if (fox.callCd <= 0) {
+    fox.callCd = 10; sfx.call();
+    particles.push({ type: 'ring', x: fox.x, y: fox.y, t: 0 });
+    particles.push({ type: 'note', x: fox.x, y: fox.y - 40, t: 0 });
+    for (const c of chickens) {
+      if (c.caught) continue;
+      const d = Math.hypot(c.x - fox.x, c.y - fox.y) / TILE;
+      if (d <= 3) {
+        if (c.hidden) { c.hidden = false; c.state = 'peek'; c.stateT = 2; }
+        else { c.freezeT = 1; c.state = 'freeze'; }
+      } else if (d <= 6 && c.state === 'calm') { c.state = 'panic'; c.stateT = 3; }
+    }
+  }
+}
+
+/* ---------- ИИ кур ---------- */
+const CHK_SPEED = { calm: 66, panic: 185 };
+function chickDecide(c) {
+  const tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE);
+  const opts = [];
+  for (const d of ['left', 'right', 'up', 'down']) {
+    const [dx, dy] = DIRS[d];
+    const nx = (tx + dx + 0.5) * TILE, ny = (ty + dy + 0.5) * TILE;
+    if (!solidAt(grid, nx, ny)) opts.push({ d, dx, dy, nx, ny });
+  }
+  if (!opts.length) return;
+  if (c.state === 'panic') {
+    // бежать от лисы; стаи расходятся в разные стороны
+    let best = null, bestScore = -1e9;
+    for (const o of opts) {
+      let s = -Math.hypot(o.nx - fox.x, o.ny - fox.y) * 0.001;
+      s += Math.random() * 0.4;
+      const other = chickens.find(k => k !== c && k.state === 'panic' && k.lastDir === o.d &&
+        Math.hypot(k.x - c.x, k.y - c.y) < TILE * 2);
+      if (other) s -= 2;
+      if (o.d === c.dir) s += 0.3; // поворот лишний
+      if (s > bestScore) { bestScore = s; best = o; }
+    }
+    c.lastDir = best.d; c.dir = best.d;
+  } else {
+    // спокойно бродим
+    if (Math.random() < 0.25) { /* стоит и клюёт */ c.dir = c.dir; }
+    else {
+      const o = opts[Math.random() * opts.length | 0];
+      c.dir = o.d;
+    }
+  }
+}
+function updateChicken(c, dt) {
+  if (c.caught) {
+    c.anim += dt;
+    if (c.flyTo) {
+      const k = Math.min(1, c.anim / 0.8);
+      c.x = c.flyFrom.x + (c.flyTo.x - c.flyFrom.x) * k;
+      c.y = c.flyFrom.y + (c.flyTo.y - c.flyFrom.y) * k - Math.sin(k * Math.PI) * 90;
+      if (k >= 1) { c.done = true; penCount++; }
+    } else if (c.anim > 0.35) {
+      const slot = penSlots[Math.min(penCount, penSlots.length - 1)];
+      c.flyFrom = { x: c.x, y: c.y }; c.flyTo = slot || { x: W / 2, y: H / 2 };
+      c.anim = 0;
+    }
+    return;
+  }
+  const dFox = Math.hypot(fox.x - c.x, fox.y - c.y) / TILE;
+  const detect = c.type === 1 ? 4 : 5;
+  switch (c.state) {
+    case 'calm':
+      c.stateT -= dt;
+      if (dFox < detect) { c.state = 'panic'; c.stateT = 3; }
+      else if (c.stateT <= 0) { chickDecide(c); c.stateT = 0.8 + Math.random() * 1.4; }
+      break;
+    case 'panic':
+      c.stateT -= dt;
+      if (dFox > detect + 2 || c.stateT <= 0) { c.state = 'calm'; c.stateT = 1; }
+      else if (Math.floor(c.x / TILE) !== c.lastTileX || Math.floor(c.y / TILE) !== c.lastTileY) {
+        chickDecide(c);
+      }
+      if (grid[Math.floor(c.y / TILE)][Math.floor(c.x / TILE)] === 'c') {
+        c.hidden = true; c.state = 'hidden'; c.hideT = 15;
+      }
+      break;
+    case 'freeze':
+      c.freezeT -= dt;
+      if (c.freezeT <= 0) { c.state = 'panic'; c.stateT = 3; }
+      break;
+    case 'hidden':
+      c.hideT -= dt;
+      // зов рядом выманивает
+      if (dFox <= 3 && c.hideT < 15) { /* вызывается в tryCall */ }
+      if (c.hideT <= 0) { c.hidden = false; c.state = 'peek'; c.stateT = 2; }
+      break;
+    case 'peek':
+      c.stateT -= dt;
+      if (c.stateT <= 0) { c.state = dFox < detect ? 'panic' : 'calm'; c.stateT = 2; }
+      break;
+  }
+  c.lastTileX = Math.floor(c.x / TILE); c.lastTileY = Math.floor(c.y / TILE);
+  if (c.hidden || c.state === 'freeze') return;
+  const [dx, dy] = DIRS[c.dir] || [0, 0];
+  const sp = c.state === 'panic' ? CHK_SPEED.panic : CHK_SPEED.calm;
+  moveEnt(c, dx, dy, dt, sp);
+  if (!c.moving) chickDecide(c);
+}
+
+/* ---------- лиса ---------- */
+function updateFox(dt) {
+  fox.dashCd = Math.max(0, fox.dashCd - dt);
+  fox.callCd = Math.max(0, fox.callCd - dt);
+  fox.dashT = Math.max(0, fox.dashT - dt);
+  let wx = 0, wy = 0;
+  const kd = readKeyboardDir();
+  if (kd) { wx = kd[0]; wy = kd[1]; }
+  else if (joy.active) {
+    if (Math.hypot(joy.dx, joy.dy) > 18) {
+      if (Math.abs(joy.dx) > Math.abs(joy.dy)) { wx = Math.sign(joy.dx); } else { wy = Math.sign(joy.dy); }
+    }
+  }
+  if (wx) fox.dir = wx > 0 ? 'right' : 'left';
+  else if (wy) fox.dir = wy > 0 ? 'down' : 'up';
+  let sp = 270;
+  if (SLOW.has(tileAt(grid, fox.x, fox.y))) sp *= 0.7;
+  if (fox.dashT > 0) sp *= 1.6;
+  laneAssist(fox, wx, wy);
+  moveEnt(fox, wx, wy, dt, sp);
+  if (fox.dashT > 0) particles.push({ type: 'trail', x: fox.x + (Math.random() * 20 - 10), y: fox.y + 10, t: 0 });
+  // перья
+  for (const f of feathers) {
+    if (!f.got && Math.floor(fox.x / TILE) === f.x && Math.floor(fox.y / TILE) === f.y) {
+      f.got = true; run.gotFeath++; sfx.feather();
+      for (let i = 0; i < 8; i++) particles.push({ type: 'spark', x: fox.x, y: fox.y - 20, vx: Math.random() * 160 - 80, vy: -Math.random() * 120, t: 0 });
+    }
+  }
+  // поимка
+  for (const c of chickens) {
+    if (c.caught || c.hidden) continue;
+    if (Math.hypot(c.x - fox.x, c.y - fox.y) < TILE * 0.62) catchChicken(c);
+  }
+}
+function catchChicken(c) {
+  c.caught = true; c.anim = 0;
+  sfx.catch();
+  const now = run.elapsed;
+  if (now - run.lastCatch < 10) run.comboIdx = Math.min(run.comboIdx + 1, 4); else run.comboIdx = 0;
+  run.lastCatch = now;
+  const mult = [1, 1.2, 1.4, 1.6, 2.0][run.comboIdx];
+  run.score += Math.round(100 * mult);
+  const cb = document.getElementById('combo');
+  if (run.comboIdx > 0) {
+    cb.style.display = 'block'; cb.textContent = 'комбо ×' + mult.toFixed(1);
+    clearTimeout(cb._t); cb._t = setTimeout(() => cb.style.display = 'none', 1200);
+  }
+  for (let i = 0; i < 10; i++) particles.push({ type: 'puff', x: c.x, y: c.y - 10, vx: Math.random() * 140 - 70, vy: -Math.random() * 140 - 20, t: 0 });
+}
+
+/* ---------- частицы ---------- */
+function updateParticles(dt) {
+  for (const p of particles) {
+    p.t += dt;
+    if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  }
+  particles = particles.filter(p => p.t < (p.type === 'ring' ? 0.5 : p.type === 'note' ? 0.9 : 0.8));
+}
+
+/* ---------- отрисовка ---------- */
+function drawEnt(e, img, flip, bob = 0) {
+  ctx.save();
+  ctx.translate(e.x, e.y + bob);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, -img.width / 2, -img.height + 14);
+  ctx.restore();
+}
+function shadow(e, w) {
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath(); ctx.ellipse(e.x, e.y + 14, w, w * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+}
+function render(t) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(staticCv, 0, 0);
+  // загон: пойманные куры
+  for (let i = 0; i < Math.min(penCount, penSlots.length); i++) {
+    const s = penSlots[i];
+    ctx.drawImage(SPR.chk.peck[0], s.x - 21, s.y - 26);
+  }
+  // перья
+  for (const f of feathers) {
+    if (f.got) continue;
+    const bob = Math.sin(t * 3 + f.t) * 4;
+    ctx.drawImage(SPR.feather, f.x * TILE + 32 - 12, f.y * TILE + 32 - 18 + bob);
+    if (Math.sin(t * 5 + f.t) > 0.9) {
+      ctx.fillStyle = '#fff6e0'; ctx.fillRect(f.x * TILE + 20, f.y * TILE + 10, 3, 3);
+    }
+  }
+  // куры
+  for (const c of chickens) {
+    if (c.done) continue;
+    shadow(c, 16);
+    if (c.hidden) {
+      ctx.drawImage(SPR.chk.hide, c.x - 21, c.y - 16);
+      continue;
+    }
+    if (c.caught) {
+      const k = Math.min(1, c.anim / 0.35);
+      ctx.save(); ctx.translate(c.x, c.y - k * 20); ctx.rotate(k * 0.6);
+      ctx.drawImage(SPR.chk.caught, -21, -30); ctx.restore();
+      continue;
+    }
+    if (c.state === 'panic') {
+      const fr = (Math.floor(t * 10) % 2);
+      const img = c.dir === 'left' ? SPR.chk.panicL : SPR.chk.panicR;
+      drawEnt(c, img, false, fr ? -2 : 0);
+    } else if (c.state === 'freeze') {
+      drawEnt(c, SPR.chk.freeze, false);
+    } else if (c.state === 'peek') {
+      drawEnt(c, SPR.chk.peck[0], false);
+    } else {
+      const fr = Math.floor(t * 4 + c.stateT) % 2;
+      const img = c.dir === 'left' ? SPR.chk.peck[1] : SPR.chk.peck[0];
+      drawEnt(c, img, c.dir === 'left', 0);
+    }
+  }
+  // лиса
+  shadow(fox, 20);
+  const runFrame = Math.floor(t * 10) % 3;
+  let img = SPR.fox.idle, flip = false;
+  if (fox.dir === 'right') { img = fox.moving ? SPR.fox.run[runFrame] : SPR.fox.idle; }
+  else if (fox.dir === 'left') { img = fox.moving ? SPR.fox.runL[runFrame] : SPR.fox.idleL; }
+  else if (fox.dir === 'up') img = SPR.fox.back;
+  else img = SPR.fox.front;
+  const bob = fox.moving ? (runFrame === 1 ? -3 : runFrame === 2 ? 0 : -1) : Math.sin(t * 2) * 1.5;
+  drawEnt(fox, img, flip, bob);
+  // частицы
+  for (const p of particles) {
+    if (p.type === 'puff') {
+      ctx.fillStyle = '#f8ebd3';
+      ctx.fillRect(p.x, p.y, 6, 6);
+    } else if (p.type === 'trail') {
+      ctx.fillStyle = `rgba(193,68,14,${1 - p.t / 0.5})`;
+      ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+    } else if (p.type === 'ring') {
+      ctx.strokeStyle = `rgba(255,210,74,${1 - p.t / 0.5})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 20 + p.t * 260, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.type === 'note') {
+      ctx.drawImage(SPR.note, p.x + 20, p.y - p.t * 40);
+    } else if (p.type === 'spark') {
+      ctx.fillStyle = `rgba(255,210,74,${1 - p.t / 0.8})`;
+      ctx.fillRect(p.x, p.y, 5, 5);
+    }
+  }
+  // стекло теплицы поверх всего
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    if (grid[y][x] === 't') {
+      ctx.fillStyle = 'rgba(200,230,240,0.22)';
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x * TILE + 10, y * TILE + TILE); ctx.lineTo(x * TILE + TILE - 10, y * TILE);
+      ctx.stroke();
+    }
+  }
+}
+
+/* ---------- HUD ---------- */
+function fmt(s) { s = Math.max(0, Math.ceil(s)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); }
+function updateHUD() {
+  document.getElementById('hudTime').textContent = fmt(run.time);
+  const caught = chickens.filter(c => c.caught || c.done).length;
+  document.getElementById('hudChick').textContent = '🐔 ' + caught + '/' + run.totalChick;
+  document.getElementById('hudFeath').textContent = '✦ ' + run.gotFeath + '/' + run.totalFeath;
+  document.getElementById('hudScore').textContent = run.score;
+  const dd = document.getElementById('cdDash'), dc = document.getElementById('cdCall');
+  dd.style.setProperty('--p', (1 - fox.dashCd / 5).toFixed(2));
+  dc.style.setProperty('--p', (1 - fox.callCd / 10).toFixed(2));
+  dd.classList.toggle('ready', fox.dashCd <= 0);
+  dc.classList.toggle('ready', fox.callCd <= 0);
+}
+
+/* ---------- экраны ---------- */
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.remove('show');
+  if (id) document.getElementById(id).classList.add('show');
+  document.getElementById('hud').style.display = (id === null) ? 'flex' : 'none';
+}
+function drawLogo(el, spr) {
+  const c = el.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, el.width, el.height);
+  c.drawImage(spr, (el.width - spr.width * 2) / 2, el.height - spr.height * 2 - 6, spr.width * 2, spr.height * 2);
+}
+
+function toMenu() { state = 'menu'; show('scrMenu'); drawLogo(document.getElementById('logoCv'), SPR.fox.idle); }
+function startGame() {
+  startLevel(0); wantDash = wantCall = false; state = 'play'; show(null); audio();
+}
+function pauseGame() { if (state !== 'play') return; state = 'pause'; show('scrPause'); drawLogo(document.getElementById('pauseFox'), SPR.fox.sit); }
+function resumeGame() { state = 'play'; show(null); }
+
+function winLevel() {
+  state = 'win';
+  const L = LEVELS[0];
+  const timeBonus = Math.ceil(run.time) * 10;
+  run.score += timeBonus;
+  const stars = 1 + (run.elapsed <= L.targetTime ? 1 : 0) + (run.gotFeath >= run.totalFeath ? 1 : 0);
+  document.getElementById('winStars').innerHTML =
+    [1, 2, 3].map(i => `<span class="${i <= stars ? '' : 'off'}">★</span>`).join('');
+  document.getElementById('winScore').textContent = 'Очки: ' + run.score + ' (бонус времени +' + timeBonus + ')';
+  document.getElementById('winTime').textContent = 'Время: ' + fmt(run.elapsed) + ' · перья: ' + run.gotFeath + '/' + run.totalFeath;
+  show('scrWin'); drawLogo(document.getElementById('winFox'), SPR.fox.sit);
+  sfx.win();
+  store.set('best', Math.max(store.get('best', 0), run.score));
+}
+function failLevel() { state = 'fail'; show('scrFail'); sfx.fail(); }
+
+/* ---------- кнопки ---------- */
+document.getElementById('btnPlay').onclick = startGame;
+document.getElementById('btnAgain').onclick = startGame;
+document.getElementById('btnRetry').onclick = startGame;
+document.getElementById('btnMenu1').onclick = toMenu;
+document.getElementById('btnMenu2').onclick = toMenu;
+document.getElementById('btnMenu3').onclick = toMenu;
+document.getElementById('btnResume').onclick = resumeGame;
+document.getElementById('btnRestart').onclick = startGame;
+document.getElementById('btnPause').onclick = pauseGame;
+const sndBtn = document.getElementById('btnSound');
+function updSnd() { sndBtn.style.opacity = muted ? 0.4 : 1; sndBtn.firstElementChild.textContent = muted ? '×' : '♪'; }
+sndBtn.onclick = () => { muted = !muted; store.set('muted', muted); updSnd(); };
+updSnd();
+
+/* ---------- размер ---------- */
+function resize() {
+  const ar = W / H;
+  let w = innerWidth, h = innerHeight;
+  if (w / h > ar) w = h * ar; else h = w / ar;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- главный цикл ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  if (state === 'play') {
+    run.elapsed += dt; run.time -= dt;
+    if (wantDash) tryDash();
+    if (wantCall) tryCall();
+    wantDash = wantCall = false;
+    updateFox(dt);
+    for (const c of chickens) updateChicken(c, dt);
+    chickens = chickens.filter(c => !c.done);
+    updateParticles(dt);
+    updateHUD();
+    if (chickens.length === 0) winLevel();
+    else if (run.time <= 0) failLevel();
+  }
+  if (state === 'play' || state === 'pause') render(now / 1000);
+  requestAnimationFrame(loop);
+}
+toMenu();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
