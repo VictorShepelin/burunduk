@@ -1,2 +1,2 @@
-# burunduk.github.io
+# burunduk
 small games collection
